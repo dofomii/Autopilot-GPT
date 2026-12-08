@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en" data-surface="popup">
+<head>
+  <meta charset="UTF-8" />
+  <title>ChatGPT Project Autopilot</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <!-- Primary 3-Zone Workspace View -->
+  <div id="workspaceView" class="workspace-view">
+    <!-- Zone 1: Compact Single-Row Header -->
+    <header class="zone-header">
+      <div class="app-header">
+        <div class="brand">
+          <h1>Autopilot <small>v10.0.9</small></h1>
+          <span id="statusBadge" class="badge hidden">IDLE</span>
+        </div>
+        <div class="header-actions">
+          <button id="openSidePanelBtn" class="hdr-btn panel-btn" type="button" title="Open persistent Queue Manager in Chrome Side Panel">⧉ Panel</button>
+          <button id="openSettingsBtn" class="hdr-icon-btn" type="button" title="Execution Settings" aria-label="Open Execution Settings">⚙</button>
+          <div class="overflow-menu-wrap">
+            <button id="openOverflowBtn" class="hdr-icon-btn" type="button" title="Queue &amp; Log Tools" aria-label="Queue and Log Tools" aria-haspopup="menu" aria-expanded="false" aria-controls="overflowMenu">⋯</button>
+            <div id="overflowMenu" class="overflow-menu hidden" role="menu" aria-label="Queue and Log Tools">
+              <div class="menu-section-label">Prompts</div>
+              <button id="importBtn" class="menu-item" type="button" role="menuitem">
+                <span>Import Prompts…</span>
+                <span class="menu-shortcut">.txt/.md/.json</span>
+              </button>
+              <button id="exportTxtBtn" class="menu-item" type="button" role="menuitem">
+                <span>Export Prompts</span>
+                <span class="menu-shortcut">.txt</span>
+              </button>
+              <button id="exportJsonBtn" class="menu-item" type="button" role="menuitem">
+                <span>Export Prompts</span>
+                <span class="menu-shortcut">.json</span>
+              </button>
+
+              <div class="menu-divider" role="separator"></div>
+              <div class="menu-section-label">Run Reports</div>
+              <button id="exportLogMdBtn" class="menu-item" type="button" role="menuitem">
+                <span>Download Run Log</span>
+                <span class="menu-shortcut">.md</span>
+              </button>
+              <button id="exportLogJsonBtn" class="menu-item" type="button" role="menuitem">
+                <span>Download Run Log</span>
+                <span class="menu-shortcut">.json</span>
+              </button>
+
+              <div class="menu-divider" role="separator"></div>
+              <div class="menu-section-label">Queue Maintenance</div>
+              <button id="resetStatusesBtn" class="menu-item" type="button" role="menuitem">
+                <span>Reset Step Statuses</span>
+              </button>
+              <button id="clearDoneBtn" class="menu-item" type="button" role="menuitem">
+                <span>Clear Completed Steps</span>
+              </button>
+              <button id="clearAllStepsBtn" class="menu-item danger-item" type="button" role="menuitem">
+                <span>Clear All Steps</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transient Feedback Toast (hidden at rest; appears only on actions or validation notices) -->
+      <div id="toastBanner" class="toast-banner hidden" role="status"></div>
+    </header>
+
+    <!-- Zone 2: Unified Mode Bar & Spacious Main Workspace -->
+    <main class="zone-main">
+      <div class="workspace-bar">
+        <div class="mode-tabs" role="tablist" aria-label="Automation Mode">
+          <button id="tabQueue" class="tab active" type="button" data-mode="queue">Queue (<span id="queueTabCount">0</span>)</button>
+          <button id="tabLoop" class="tab" type="button" data-mode="loop">Auto-Loop</button>
+        </div>
+        <button id="toggleBulkViewBtn" class="bulk-toggle-btn" type="button" title="Switch between visual Step Cards and Bulk --- text editor">Bulk Edit ---</button>
+      </div>
+
+      <!-- Queue Mode Panel -->
+      <section id="panelQueue" class="panel queue-panel">
+        <!-- Visual Step Cards View -->
+        <div id="cardsViewWrap" class="cards-view-wrap">
+          <div id="queueCardsList" class="queue-cards-list hidden" role="list"></div>
+
+          <!-- Auto-Open Empty Step 1 / Live Add-Step Composer -->
+          <div id="addStepComposer" class="add-step-composer">
+            <input id="newStepTitleInput" type="text" maxlength="80" placeholder="Optional step title (auto-named from prompt if blank)" />
+            <textarea id="newStepPromptInput" rows="3" spellcheck="false" placeholder="Write the prompt for this step... (Ctrl+Enter to save)"></textarea>
+            <div class="composer-actions">
+              <span id="addComposerHint" class="hint">Click Start directly, or Add Step to queue more</span>
+              <div class="btn-group">
+                <button id="cancelAddStepBtn" class="mini-btn hidden" type="button">Cancel</button>
+                <button id="confirmAddStepBtn" class="mini-btn accent" type="button">Add Step</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="queueToolsFooter" class="queue-footer-bar hidden">
+            <button id="showAddStepBtn" class="add-step-btn" type="button">+ Add Step</button>
+          </div>
+        </div>
+
+        <!-- Bulk `---` Text Editor View -->
+        <div id="bulkViewWrap" class="bulk-view-wrap hidden">
+          <div class="label-bar">
+            <label for="bulkQueueInput">
+              Bulk Prompts <span class="hint">(standalone <code>---</code> between steps)</span>
+            </label>
+            <span id="bulkStepCountLabel" class="hint">0 steps</span>
+          </div>
+          <textarea id="bulkQueueInput" rows="8" spellcheck="false" placeholder="Write or paste prompts separated by --- on its own line:&#10;&#10;First step prompt...&#10;---&#10;Second step prompt..."></textarea>
+          <div class="bulk-actions-bar">
+            <span class="hint">Unchanged prompts keep their IDs &amp; status</span>
+            <button id="applyBulkBtn" class="mini-btn accent" type="button">Apply to Cards</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Auto-Loop Mode Panel -->
+      <section id="panelLoop" class="panel loop-panel hidden">
+        <div class="field-block">
+          <label for="loopInput">Recurring Prompt</label>
+          <textarea id="loopInput" rows="5" spellcheck="false" placeholder="e.g., Proceed to the next unfinished task in our plan. Output [DONE] at the end when everything is complete."></textarea>
+        </div>
+
+        <div class="grid-2">
+          <div class="field-block">
+            <label for="maxLoopsInput">Max Iterations</label>
+            <input type="number" id="maxLoopsInput" min="1" max="100" value="8" />
+          </div>
+          <div class="field-block">
+            <label for="stopPhraseInput">Stop Keyword (Optional)</label>
+            <input type="text" id="stopPhraseInput" placeholder="Optional, e.g. [DONE]" />
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Zone 3: Unified Progress Status Strip & Contextual Action Bar -->
+    <div class="zone-footer">
+      <section id="unifiedStatusStrip" class="unified-status-strip hidden" aria-label="Execution Status">
+        <div class="status-strip-top">
+          <span id="stripStatusDot" class="strip-dot"></span>
+          <span id="stripPrimaryText" class="strip-primary-text">Ready</span>
+          <span id="stripModelBadge" class="strip-model-badge hidden"></span>
+          <span id="stripPercentText" class="strip-percent-text hidden">0%</span>
+        </div>
+
+        <div id="stripProgressTrack" class="strip-progress-track hidden" aria-hidden="true">
+          <div id="stripProgressFill" class="strip-progress-fill"></div>
+        </div>
+
+        <div id="stripMetaRow" class="status-strip-meta hidden">
+          <span id="stripMetaText" class="strip-meta-text"></span>
+          <div class="strip-inline-actions">
+            <button id="stopGenPauseBtn" class="strip-action-btn danger hidden" type="button" title="Click ChatGPT's Stop button immediately and pause Autopilot">⏹ Stop &amp; Pause</button>
+            <button id="quickReportMdBtn" class="strip-action-btn hidden" type="button" title="Download Markdown run report (.md)">Report .md ↗</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="controls">
+        <button id="primaryActionBtn" class="btn primary" type="button" disabled>Add a step to start</button>
+        <button id="pauseNowBtn" class="btn secondary compact-btn hidden" type="button" title="Pause Autopilot immediately without waiting for reply">⏸ Now</button>
+        <button id="skipNextBtn" class="btn secondary compact-btn hidden" type="button" title="Send next step immediately">⏭ Skip</button>
+        <button id="restartBtn" class="btn secondary icon-action-btn hidden" type="button" title="Reset queue steps to pending and restart from Step 1">↺</button>
+        <button id="stopBtn" class="btn danger icon-action-btn hidden" type="button" title="Stop Autopilot">■</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Dedicated Slide-Over Settings View -->
+  <section id="settingsView" class="settings-view hidden" aria-label="Execution Settings">
+    <header class="settings-view-header">
+      <button id="closeSettingsBtn" class="back-btn" type="button" title="Return to Workspace (Esc)">← Back</button>
+      <h2 class="settings-view-title">Settings</h2>
+      <span id="settingsSummaryMeta" class="hint">Delay 4s · Wait 90m · Badge ON</span>
+    </header>
+
+    <div id="settingsFeedback" class="settings-feedback hidden" role="status"></div>
+
+    <div class="settings-scroll-body">
+      <!-- Group 1: Timing & Stop Condition -->
+      <div class="settings-group">
+        <h3 class="settings-group-title">Timing &amp; Stop Condition</h3>
+        <div class="row">
+          <label for="delayInput">Cooldown after reply (sec)</label>
+          <input type="number" id="delayInput" min="1" max="300" value="4" class="small-num" />
+        </div>
+        <div class="row">
+          <label for="maxWaitInput" title="Set to 0 for unlimited waiting on very long Pro / Deep Research runs">
+            Max thinking / reply wait (min) <span class="hint">(0 = ∞)</span>
+          </label>
+          <input type="number" id="maxWaitInput" min="0" max="720" value="90" class="small-num" />
+        </div>
+        <div class="field-block settings-stop-block">
+          <label for="settingsStopPhraseInput">
+            Stop Keyword <span class="hint">(halts Queue or Auto-Loop when matched in closing prose)</span>
+          </label>
+          <input type="text" id="settingsStopPhraseInput" placeholder="Optional, e.g. [DONE]" />
+        </div>
+      </div>
+
+      <!-- Group 2: Automation Behavior -->
+      <div class="settings-group">
+        <h3 class="settings-group-title">Automation Behavior</h3>
+        <label class="checkbox-row">
+          <input type="checkbox" id="sendImmediateCheck" checked />
+          <span>Send first pending step immediately if chat is idle</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="autoContinueCheck" checked />
+          <span>Auto-continue truncated replies &amp; unclosed code blocks</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="pauseModelFallbackCheck" checked />
+          <span>Pause if ChatGPT downgrades model at usage cap</span>
+        </label>
+      </div>
+
+      <!-- Group 3: Visual Indicators -->
+      <div class="settings-group">
+        <h3 class="settings-group-title">Visual Indicators</h3>
+        <div class="global-pref-row">
+          <label class="checkbox-row" title="Always-on passive indicator across all ChatGPT tabs — shows ● while thinking/replying and ✓ favicon + title badge when reply completes, even without starting Autopilot">
+            <input type="checkbox" id="passiveTabIndicatorCheck" checked />
+            <span>Show tab icon &amp; title badge when reply completes</span>
+          </label>
+          <span class="scope-pill" title="Applies globally to all open and future chatgpt.com tabs">All tabs</span>
+        </div>
+        <div class="hud-row">
+          <label class="checkbox-row">
+            <input type="checkbox" id="showHudCheck" checked />
+            <span>Show floating micro-pill on this tab</span>
+          </label>
+          <button id="resetHudBtn" class="mini-btn" type="button" title="Re-center the floating micro-pill on this tab">Re-center</button>
+        </div>
+      </div>
+
+      <!-- Group 4: Keyboard Shortcuts -->
+      <div class="settings-group">
+        <h3 class="settings-group-title">Keyboard Shortcuts</h3>
+        <div class="shortcuts-row clean-shortcuts-row">
+          <span id="shortcutsSummaryText" class="hint">Keys: Alt+Shift+P Play/Pause · Alt+Shift+N Next</span>
+          <button id="customizeShortcutsBtn" class="mini-btn" type="button" title="Customize keyboard shortcuts in Chrome">Shortcuts ↗</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Floating Per-Card `⋯` Action Popover (Never clipped by scroll containers!) -->
+  <div id="cardActionMenu" class="card-popover-menu hidden" role="menu" aria-label="Step Actions">
+    <button id="cardMenuRunHereBtn" class="menu-item" type="button" role="menuitem">
+      <span>▶ Run from this step</span>
+    </button>
+    <button id="cardMenuRetryBtn" class="menu-item" type="button" role="menuitem">
+      <span>↻ Retry step</span>
+    </button>
+    <button id="cardMenuMuteBtn" class="menu-item" type="button" role="menuitem">
+      <span id="cardMenuMuteLabel">Mute / Skip step</span>
+    </button>
+    <div class="menu-divider" role="separator"></div>
+    <button id="cardMenuUpBtn" class="menu-item" type="button" role="menuitem">
+      <span>↑ Move Up</span>
+    </button>
+    <button id="cardMenuDownBtn" class="menu-item" type="button" role="menuitem">
+      <span>↓ Move Down</span>
+    </button>
+    <button id="cardMenuDupBtn" class="menu-item" type="button" role="menuitem">
+      <span>⧉ Duplicate</span>
+    </button>
+    <div class="menu-divider" role="separator"></div>
+    <button id="cardMenuDelBtn" class="menu-item danger-item" type="button" role="menuitem">
+      <span>✕ Delete step</span>
+    </button>
+  </div>
+
+  <!-- Hidden file picker shared across views -->
+  <input id="importFileInput" type="file" accept=".txt,.md,.json" hidden />
+
+  <script src="popup.js"></script>
+</body>
+</html>
